@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Volume Remote has moved</title>
+</head>
+<body>
+  <p>Volume Remote has moved. <a id="continue" href="https://mchuguyev.github.io/volume-remote-public/">Open the remote</a>.</p>
+  <script>
+    // Preserve the tunnel URL and Telegram launch data before loading any SDK.
+    const destination = new URL('https://mchuguyev.github.io/volume-remote-public/');
+    destination.search = window.location.search;
+    destination.hash = window.location.hash;
+    document.getElementById('continue').href = destination.href;
+    window.location.replace(destination.href);
+  </script>
+</body>
+</html>

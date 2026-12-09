@@ -1,0 +1,16 @@
+{
+  "bot_token": "",
+  "chat_id": "",
+  "telegram_user_id": "",
+  "step": 6,
+  "http_port": 8880,
+  "web_app_base_url": "https://mchuguyev.github.io/volume-remote-public/",
+  "allowed_origins": [
+    "https://mchuguyev.github.io"
+  ],
+  "max_webapp_auth_age_seconds": 43200,
+  "cloudflared_path": "cloudflared",
+  "tunnel_restart_delay_seconds": 5,
+  "health_log_min_duration_seconds": 900,
+  "health_log_daily_limit": 1
+}

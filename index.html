@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<title>Volume Remote</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, sans-serif;
+    background: var(--tg-theme-bg-color, #111827);
+    color: var(--tg-theme-text-color, #fff);
+    min-height: 100vh;
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+  .app {
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .title {
+    color: var(--tg-theme-hint-color, #9ca3af);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: uppercase;
+  }
+  .status {
+    min-width: 110px;
+    border: 1px solid var(--tg-theme-section-separator-color, rgba(255, 255, 255, 0.14));
+    border-radius: 999px;
+    padding: 7px 10px;
+    color: var(--tg-theme-hint-color, #cbd5e1);
+    font-size: 13px;
+    line-height: 1.1;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .status.ok { color: #7dd3fc; }
+  .status.warn { color: #fbbf24; }
+  .status.error { color: #fca5a5; }
+  .vol-display {
+    font-size: 52px;
+    font-weight: 800;
+    line-height: 1.05;
+    text-align: center;
+    padding: 8px 0 12px;
+  }
+  .row { display: flex; gap: 12px; width: 100%; }
+  .btn {
+    flex: 1; min-height: 82px; padding: 18px 10px; font-size: 30px; border: none; border-radius: 14px;
+    background: var(--tg-theme-button-color, #256d5a);
+    color: var(--tg-theme-button-text-color, #fff);
+    cursor: pointer; user-select: none;
+    transition: transform 0.1s, opacity 0.1s;
+  }
+  .btn:active { transform: scale(0.93); opacity: 0.8; }
+  .btn:disabled { cursor: not-allowed; opacity: 0.45; transform: none; }
+  .btn.full { flex: none; width: 100%; max-width: 400px; }
+  .btn.mute { background: #b42318; }
+  .btn.secondary {
+    min-height: 52px;
+    font-size: 17px;
+    font-weight: 700;
+    background: var(--tg-theme-secondary-bg-color, #243244);
+    color: var(--tg-theme-text-color, #fff);
+  }
+  @media (max-width: 360px) {
+    body { padding: 16px; }
+    .btn { min-height: 74px; font-size: 27px; }
+    .vol-display { font-size: 46px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+    <div class="title">Volume Remote</div>
+    <div class="status" id="status">Starting</div>
+  </div>
+
+  <div class="vol-display" id="vol">--%</div>
+
+  <div class="row">
+    <button class="btn" data-action="down">🔉 ↓</button>
+    <button class="btn" data-action="up">🔊 ↑</button>
+  </div>
+  <button class="btn full mute" data-action="mute">🔇 Mute</button>
+  <div class="row">
+    <button class="btn" data-action="prev">⏮</button>
+    <button class="btn" data-action="playpause">⏯</button>
+    <button class="btn" data-action="next">⏭</button>
+  </div>
+  <button class="btn secondary" data-action="get">Refresh</button>
+</div>
+
+<script>
+  const tg = window.Telegram?.WebApp;
+  if (tg) {
+    tg.ready();
+    tg.expand();
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  const API = (params.get('api') || '').replace(/\/$/, '');
+  const initData = tg?.initData || '';
+  const statusEl = document.getElementById('status');
+  const volEl = document.getElementById('vol');
+  const buttons = [...document.querySelectorAll('[data-action]')];
+  let inFlight = false;
+
+  function setStatus(text, tone = '') {
+    statusEl.textContent = text;
+    statusEl.className = 'status' + (tone ? ' ' + tone : '');
+  }
+
+  function setControlsEnabled(enabled) {
+    buttons.forEach((button) => {
+      button.disabled = !enabled;
+    });
+  }
+
+  function friendlyError(status, message) {
+    if (status === 0) return 'Agent offline';
+    if (status === 401) return 'Telegram session expired';
+    if (status === 403) return 'Origin blocked';
+    if (status >= 500) return 'Command failed';
+    return message || `HTTP ${status}`;
+  }
+
+  if (!API) {
+    setStatus('No API URL', 'error');
+    setControlsEnabled(false);
+  } else if (!initData) {
+    setStatus('Open in Telegram', 'warn');
+    setControlsEnabled(false);
+  } else {
+    setStatus('Connecting', 'warn');
+  }
+
+  async function send(action) {
+    tg?.HapticFeedback?.impactOccurred('medium');
+    if (!API) return;
+    if (!initData) {
+      setStatus('Open in Telegram', 'warn');
+      return;
+    }
+    if (inFlight && action === 'get') return;
+
+    inFlight = true;
+    setStatus(action === 'get' ? 'Refreshing' : 'Sending', 'warn');
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      const resp = await fetch(API + '/cmd', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action, initData}),
+        signal: controller.signal
+      });
+      clearTimeout(timeout);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(friendlyError(resp.status, data.error));
+      }
+      volEl.textContent = '🔉 ' + data.volume + '%';
+      setStatus('Connected', 'ok');
+    } catch(e) {
+      const message = e.name === 'AbortError' ? 'Agent timeout' : (e.message || 'Agent offline');
+      setStatus(message, 'error');
+    } finally {
+      inFlight = false;
+    }
+  }
+
+  buttons.forEach((button) => {
+    button.addEventListener('click', () => send(button.dataset.action));
+  });
+
+  if (API && initData) send('get');
+</script>
+</body>
+</html>

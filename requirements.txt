@@ -1,0 +1,2 @@
+# Optional macOS menu-bar status application.
+rumps==0.4.0; sys_platform == 'darwin'
